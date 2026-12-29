@@ -32,6 +32,28 @@ the image is rebuilt every week with the newest yt-dlp. Your data is in the `app
 
 To build it yourself: `docker build -t ghcr.io/karst/maankeuken .`
 
+## With a Cloudflare Tunnel
+
+This gives the app an https address without opening a port in your router. You need a domain that
+is on Cloudflare.
+
+1. Choose the password at <http://localhost:8747> first. After this the app is on the internet.
+2. In the Cloudflare dashboard, create a tunnel that runs in Docker and copy its token: the long
+   text after `--token`.
+3. Give the tunnel a public hostname, such as `keuken.example.com`, with the service
+   `http://app:8000`.
+4. Put this in `.env`, and run `docker compose up -d`:
+
+```sh
+PUBLIC_BASE_URL=https://keuken.example.com
+FORWARDED_ALLOW_IPS=172.16.0.0/12,192.168.0.0/16
+COMPOSE_PROFILES=tunnel
+TUNNEL_TOKEN=...
+```
+
+Everyone can then reach the login page. To only let certain people get that far, put a Cloudflare
+Access application in front of the hostname.
+
 ## On your phone
 
 Open the site in Chrome on Android and choose **Install app**. After that Maankeuken is in the share

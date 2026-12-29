@@ -27,5 +27,23 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Optional: gives the app an https address through Cloudflare, without opening a port in the
+  # router. Only runs with COMPOSE_PROFILES=tunnel in .env.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    command: tunnel --no-autoupdate run
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      app:
+        condition: service_healthy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   app_data:
