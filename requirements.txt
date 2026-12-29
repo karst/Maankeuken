@@ -1,0 +1,12 @@
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+pydantic-settings==2.16.4
+python-multipart==0.0.37
+argon2-cffi==25.1.0
+httpx2==2.18.1
+pypdf==7.4.2
+pytesseract==0.3.13
+pillow==13.0.0
+tzdata==2026.6
+# Not pinned on purpose: video sites change often, and only the newest version keeps up.
+yt-dlp[default]
