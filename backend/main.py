@@ -342,11 +342,22 @@ class MealIn(BaseModel):
     servings: int = Field(ge=1, le=50)
 
 
-class BatchIn(BaseModel):
-    recipe_id: int = Field(ge=1, le=2**62)
+class BatchChange(BaseModel):
     cook_date: date
     mode: Literal["fresh", "cooked", "raw"] = "fresh"
     meals: list[MealIn] = Field(min_length=1, max_length=14)
+
+
+class BatchIn(BatchChange):
+    recipe_id: int = Field(ge=1, le=2**62)
+
+
+def _save_meals(db: sqlite3.Connection, batch_id: int, body: BatchChange) -> None:
+    if any(meal.date < body.cook_date for meal in body.meals):
+        raise HTTPException(422, "eaten_before_cooked")
+    db.execute("DELETE FROM meals WHERE batch_id = ?", [batch_id])
+    for meal in body.meals:
+        insert(db, "meals", {"batch_id": batch_id, "date": meal.date.isoformat(), "servings": meal.servings})
 
 
 def _batches(db: sqlite3.Connection, where: str, values: list) -> list[dict[str, Any]]:
@@ -388,31 +399,24 @@ def get_plan(start: date, end: date, db: Db) -> list[dict[str, Any]]:
 @api.post("/plan", status_code=201)
 def add_batch(body: BatchIn, db: Db) -> dict[str, Any]:
     find_recipe(db, body.recipe_id)
-    if any(meal.date < body.cook_date for meal in body.meals):
-        raise HTTPException(422, "eaten_before_cooked")
     batch_id = insert(
         db,
         "batches",
         {"recipe_id": body.recipe_id, "cook_date": body.cook_date.isoformat(), "mode": body.mode},
     )
-    for meal in body.meals:
-        insert(db, "meals", {"batch_id": batch_id, "date": meal.date.isoformat(), "servings": meal.servings})
+    _save_meals(db, batch_id, body)
     return _batches(db, "b.id = ?", [batch_id])[0]
 
 
-class BatchMove(BaseModel):
-    cook_date: date
-
-
-@api.patch("/plan/{batch_id}")
-def move_batch(batch_id: RowId, body: BatchMove, db: Db) -> dict[str, Any]:
-    """Moves the cooking and its meals together."""
-    row = db.execute("SELECT cook_date FROM batches WHERE id = ?", [batch_id]).fetchone()
+@api.put("/plan/{batch_id}")
+def change_batch(batch_id: RowId, body: BatchChange, db: Db) -> dict[str, Any]:
+    row = db.execute("SELECT done_at FROM batches WHERE id = ?", [batch_id]).fetchone()
     if row is None:
         raise HTTPException(404, "not_found")
-    days = (body.cook_date - date.fromisoformat(row[0])).days
-    update(db, "batches", batch_id, {"cook_date": body.cook_date.isoformat()})
-    db.execute("UPDATE meals SET date = date(date, ?) WHERE batch_id = ?", [f"{days:+d} days", batch_id])
+    if row["done_at"]:  # the inventory was already updated for it
+        raise HTTPException(409, "already_done")
+    update(db, "batches", batch_id, {"cook_date": body.cook_date.isoformat(), "mode": body.mode})
+    _save_meals(db, batch_id, body)
     return _batches(db, "b.id = ?", [batch_id])[0]
 
 

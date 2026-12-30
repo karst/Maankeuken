@@ -1,25 +1,33 @@
 import { useState } from "react";
-import { addDays, type Advice, call, type Mode, type Settings, today, useGet, useSend } from "../api";
+import {
+  addDays, type Advice, type Batch, call, daysBetween, type Mode, type Settings, today, useGet, useSend,
+} from "../api";
 import { useText } from "../i18n";
 import { Icon } from "../icons";
 import { Group, Problem, Sheet, Stepper, useToast } from "../ui";
 
 type Planned = { id: number; title: string; advice: Advice };
 
-export function PlanSheet({ recipe, day, onClose }: { recipe: Planned; day?: string; onClose: () => void }) {
+type Props = { recipe: Planned; day?: string; batch?: Batch; onClose: () => void };
+
+/** Plans a recipe, or changes what was planned when there is a batch. */
+export function PlanSheet(props: Props) {
   const settings = useGet<Settings>("settings");
   if (!settings.data) return null;
-  return <Form recipe={recipe} day={day} household={settings.data.household} onClose={onClose} />;
+  return <Form {...props} household={settings.data.household} />;
 }
 
-function Form(props: { recipe: Planned; day?: string; household: number; onClose: () => void }) {
+function Form(props: Props & { household: number }) {
   const { t, date } = useText();
+  const { batch } = props;
   const { advice } = props.recipe;
   const toast = useToast();
-  const [mode, setMode] = useState<Mode>("fresh");
-  const [cookDay, setCookDay] = useState(props.day ?? today());
-  const [offsets, setOffsets] = useState<number[]>([0]); // days after cooking
-  const [servings, setServings] = useState(props.household);
+  const [mode, setMode] = useState<Mode>(batch?.mode ?? "fresh");
+  const [cookDay, setCookDay] = useState(batch?.cook_date ?? props.day ?? today());
+  const [offsets, setOffsets] = useState<number[]>( // days after cooking
+    batch?.meals.map((m) => daysBetween(batch.cook_date, m.date)) ?? [0],
+  );
+  const [servings, setServings] = useState(batch?.meals[0]?.servings ?? props.household);
 
   const keepDays = mode === "raw" ? advice.raw_days : advice.cooked_days;
   const freezes = mode === "raw" ? advice.raw_freezer : advice.freezer !== "poor";
@@ -28,20 +36,21 @@ function Form(props: { recipe: Planned; day?: string; household: number; onClose
   const worst = chosen.map(keep);
 
   const change = (next: Mode) => {
+    if (next === mode) return; // keeps the chosen days
     setMode(next);
     if (next === "cooked") setOffsets([0, 1, 2].filter((n) => n <= Math.max(1, advice.cooked_days)));
     if (next === "raw") setOffsets([Math.max(1, advice.raw_days)]);
   };
   const save = useSend(
     () =>
-      call("plan", "POST", {
-        recipe_id: props.recipe.id,
+      call(batch ? `plan/${batch.id}` : "plan", batch ? "PUT" : "POST", {
+        ...(!batch && { recipe_id: props.recipe.id }),
         cook_date: cookDay,
         mode,
         meals: chosen.map((n) => ({ date: addDays(cookDay, n), servings })),
       }),
     () => {
-      toast(t("planned"));
+      toast(t(batch ? "saved" : "planned"));
       props.onClose();
     },
   );
@@ -106,7 +115,7 @@ function Form(props: { recipe: Planned; day?: string; household: number; onClose
       </div>
       <Problem error={save.error} />
       <button className="btn main wide" disabled={!chosen.length || save.isPending} onClick={() => save.mutate()}>
-        {t("plan_it")}
+        {t(batch ? "save" : "plan_it")}
       </button>
     </Sheet>
   );

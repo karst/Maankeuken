@@ -98,10 +98,24 @@ def test_meal_prep_that_waits_too_long_goes_to_the_freezer(client, curry):
     assert [m["keep"] for m in batch["meals"]] == ["fridge", "fridge", "freezer"]
 
 
-def test_moving_takes_the_meals_along(client, curry):
-    batch = plan(client, curry, meals=[(0, 2), (2, 2)], mode="cooked")
-    moved = client.patch(f"/api/plan/{batch['id']}", json={"cook_date": day(1)}).json()
-    assert [m["date"] for m in moved["meals"]] == [day(1), day(3)]
+def test_change_a_planned_recipe(client, curry):
+    batch = plan(client, curry)
+    url = f"/api/plan/{batch['id']}"
+    body = {
+        "cook_date": day(1), "mode": "cooked",
+        "meals": [{"date": day(1), "servings": 3}, {"date": day(2), "servings": 3}],
+    }  # fmt: skip
+    changed = client.put(url, json=body).json()
+    assert (changed["cook_date"], changed["mode"]) == (day(1), "cooked")
+    assert [(m["date"], m["servings"]) for m in changed["meals"]] == [(day(1), 3), (day(2), 3)]
+    assert shopping(client)[0]["chicken breast"]["qty"] == 900  # 300 g for 2, now for 6
+
+    wrong = body | {"meals": [{"date": day(0), "servings": 1}]}
+    assert client.put(url, json=wrong).status_code == 422
+    assert len(client.get("/api/plan", params={"start": day(0), "end": day(6)}).json()[0]["meals"]) == 2
+
+    client.post(f"/api/recipes/{curry['id']}/done", json={"servings": 6, "batch_id": batch["id"]})
+    assert client.put(url, json=body).status_code == 409
 
 
 def test_cannot_eat_before_cooking(client, curry):

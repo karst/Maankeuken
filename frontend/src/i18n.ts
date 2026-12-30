@@ -183,7 +183,8 @@ const TEXTS = {
   prepped_raw: ["Staat rauw klaar", "Prepped raw"],
   open_recipe: ["Recept bekijken", "View recipe"],
   remove_plan: ["Uit de planning", "Remove from plan"],
-  move_to: ["Verplaatsen naar", "Move to"],
+  edit_plan: ["Planning aanpassen", "Edit plan"],
+  saved: ["Opgeslagen", "Saved"],
   to_buy: ["Te kopen", "To buy"],
   list_empty: ["Niets te kopen", "Nothing to buy"],
   list_empty_text: [

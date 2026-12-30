@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import {
-  addDays, type Batch, call, type Meal, monday, type RecipeCard, today, useGet, useSend, weekNumber,
+  addDays, type Batch, call, type Meal, monday, type Recipe, type RecipeCard, today, useGet, useSend, weekNumber,
 } from "../api";
 import { useText } from "../i18n";
 import { Icon } from "../icons";
@@ -33,6 +33,7 @@ export function Plan() {
   const [choosing, setChoosing] = useState<string | null>(null);
   const [recipe, setRecipe] = useState<RecipeCard | null>(null);
   const [open, setOpen] = useState<Batch | null>(null);
+  const [editing, setEditing] = useState<Batch | null>(null);
   const [finishing, setFinishing] = useState<Batch | null>(null);
   const plan = useGet<Batch[]>(`plan?start=${week}&end=${addDays(week, 6)}`);
   const recipes = useGet<RecipeCard[]>("recipes", choosing !== null);
@@ -99,12 +100,17 @@ export function Plan() {
         <BatchSheet
           batch={open}
           onClose={() => setOpen(null)}
+          onEdit={() => {
+            setEditing(open);
+            setOpen(null);
+          }}
           onDone={() => {
             setFinishing(open);
             setOpen(null);
           }}
         />
       )}
+      {editing && <EditSheet batch={editing} onClose={() => setEditing(null)} />}
       {finishing && (
         <DoneSheet
           recipe={{ id: finishing.recipe_id, title: finishing.title }}
@@ -114,6 +120,16 @@ export function Plan() {
         />
       )}
     </main>
+  );
+}
+
+function EditSheet({ batch, onClose }: { batch: Batch; onClose: () => void }) {
+  const recipe = useGet<Recipe>(`recipes/${batch.recipe_id}`);
+  if (recipe.data) return <PlanSheet recipe={recipe.data} batch={batch} onClose={onClose} />;
+  return (
+    <Sheet title={batch.title} onClose={onClose}>
+      <Loaded query={recipe}>{() => null}</Loaded>
+    </Sheet>
   );
 }
 
@@ -155,13 +171,11 @@ function MealRow(props: { batch: Batch; meal?: Meal; day: string; onOpen: () => 
   );
 }
 
-function BatchSheet(props: { batch: Batch; onClose: () => void; onDone: () => void }) {
+function BatchSheet(props: { batch: Batch; onClose: () => void; onEdit: () => void; onDone: () => void }) {
   const { t } = useText();
   const { batch, onClose } = props;
   const navigate = useNavigate();
-  const [day, setDay] = useState(batch.cook_date);
   const remove = useSend(() => call(`plan/${batch.id}`, "DELETE"), onClose);
-  const move = useSend((cook_date: string) => call(`plan/${batch.id}`, "PATCH", { cook_date }), onClose);
   return (
     <Sheet title={batch.title} onClose={onClose}>
       {!batch.done_at && (
@@ -170,22 +184,17 @@ function BatchSheet(props: { batch: Batch; onClose: () => void; onDone: () => vo
           {t("done")}
         </button>
       )}
+      {!batch.done_at && (
+        <button className="btn" onClick={props.onEdit}>
+          <Icon name="edit" />
+          {t("edit_plan")}
+        </button>
+      )}
       <button className="btn" onClick={() => navigate(`/recipes/${batch.recipe_id}`)}>
         <Icon name="menu_book" />
         {t("open_recipe")}
       </button>
-      {!batch.done_at && (
-        <div className="row" style={{ alignItems: "end" }}>
-          <label className="f grow">
-            {t("move_to")}
-            <input id="move-day" type="date" className="field" value={day} onChange={(e) => setDay(e.target.value)} />
-          </label>
-          <button className="btn" style={{ minHeight: 56 }} disabled={!day || day === batch.cook_date || move.isPending} onClick={() => move.mutate(day)}>
-            {t("save")}
-          </button>
-        </div>
-      )}
-      <Problem error={remove.error ?? move.error} />
+      <Problem error={remove.error} />
       <button className="btn danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
         <Icon name="delete" />
         {t("remove_plan")}

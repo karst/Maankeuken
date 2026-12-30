@@ -140,6 +140,9 @@ export function addDays(day: string, n: number): string {
   date.setDate(date.getDate() + n);
   return iso(date);
 }
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T12:00Z`) - Date.parse(`${from}T12:00Z`)) / 86_400_000);
+}
 export function monday(day: string): string {
   return addDays(day, -((new Date(`${day}T12:00`).getDay() + 6) % 7));
 }
