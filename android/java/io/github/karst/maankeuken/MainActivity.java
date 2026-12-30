@@ -167,12 +167,11 @@ public class MainActivity extends Activity {
         if (!typed.contains("://")) typed = "https://" + typed;
         Uri uri = Uri.parse(typed);
         String host = uri.getHost();
-        boolean onDevice = "http".equalsIgnoreCase(uri.getScheme()) && "localhost".equals(host);
-        if (host == null || !("https".equalsIgnoreCase(uri.getScheme()) || onDevice)) {
+        if (host == null || !"https".equalsIgnoreCase(uri.getScheme())) {
             field.setError(getString(R.string.need_https));
             return;
         }
-        String address = uri.getScheme().toLowerCase(Locale.ROOT) + "://" + uri.getAuthority();
+        String address = "https://" + uri.getAuthority().toLowerCase(Locale.ROOT);
         button.setEnabled(false);
         background.execute(() -> {
             boolean found = Server.isThere(address);

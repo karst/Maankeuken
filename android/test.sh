@@ -35,7 +35,7 @@ adb shell input text "http://example.com"
 adb shell input keyevent KEYCODE_ENTER
 sleep 2; dump | grep -q "Where is your Maankeuken?" # http is refused
 adb shell input keycombination 113 29 # select all
-adb shell input text "http://localhost:8747"
+adb shell input text "https://localhost:8747"
 adb shell input keyevent KEYCODE_ENTER
 see "Log in"; screen 2-login
 

@@ -1,15 +1,27 @@
 #!/usr/bin/env bash
 # Builds the app with the tools of the Android SDK alone: it has no libraries, so no Gradle.
 # Usage: ANDROID_HOME=... VERSION=3 android/build.sh maankeuken.apk
+# With TEST_CA=ca.pem the app also trusts that certificate, for the test only.
 # Signs with KEYSTORE and KEYSTORE_PASSWORD, or else with a key that is thrown away.
 set -euo pipefail
 out=$(realpath "$1")
+[[ -z "${TEST_CA:-}" ]] || TEST_CA=$(realpath "$TEST_CA")
 cd "$(dirname "$0")"
 api=36
 tools=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9].* | grep -v rc | sort -V | tail -1)
 platform="$ANDROID_HOME/platforms/android-$api/android.jar"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+cp -r res AndroidManifest.xml java "$work"
+if [[ -n "${TEST_CA:-}" ]]; then
+    mkdir "$work/res/raw"
+    cp "$TEST_CA" "$work/res/raw/test_ca.pem"
+    echo '<network-security-config><base-config><trust-anchors><certificates src="@raw/test_ca" />
+        </trust-anchors></base-config></network-security-config>' > "$work/res/xml/network.xml"
+    sed -i 's|<application|<application android:networkSecurityConfig="@xml/network"|' "$work/AndroidManifest.xml"
+fi
+cd "$work"
 
 "$tools/aapt2" compile --dir res -o "$work/res.zip"
 "$tools/aapt2" link "$work/res.zip" -I "$platform" --manifest AndroidManifest.xml \
