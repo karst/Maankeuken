@@ -1,0 +1,85 @@
+name: Android app
+
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        env:
+          VERSION: ${{ github.run_number }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            base64 -d <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/key.p12"
+            export KEYSTORE="$RUNNER_TEMP/key.p12"
+          fi
+          [[ -d "$ANDROID_HOME/platforms/android-36" ]] ||
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+          android/build.sh maankeuken.apk
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Start a server to test with
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq tesseract-ocr tesseract-ocr-nld > /dev/null
+          pip install -q -r requirements.txt
+          (cd frontend && npm ci --silent && npm run build)
+          nohup uvicorn backend.main:create_app --factory --port 8747 > server.log 2>&1 &
+          sleep 5
+          curl --fail -s http://localhost:8747/api/auth/setup -H 'content-type: application/json' \
+            -d '{"password":"emulator-test","language":"en"}'
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Use it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: android/test.sh maankeuken.apk
+      - if: always()
+        run: cat server.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maankeuken-android
+          path: |
+            maankeuken.apk
+            screens
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: maankeuken-android
+      - name: Put it on the releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "android-${{ github.run_number }}" maankeuken.apk --target "$GITHUB_SHA" \
+            --title "Android app 1.${{ github.run_number }}" \
+            --notes "Download maankeuken.apk on your phone and open it. Android 13 or newer."

@@ -8,7 +8,13 @@ import { Group, Problem, Sheet } from "../ui";
 type Way = "link" | "photo" | "text";
 const LINK = /https?:\/\/\S+/;
 
-export function AddRecipe({ shared, onClose }: { shared: string; onClose: () => void }) {
+type Props = {
+  shared: string;
+  jobId: number; // an import that the Android app already started, or 0
+  onClose: () => void;
+};
+
+export function AddRecipe({ shared, jobId, onClose }: Props) {
   const { t } = useText();
   const navigate = useNavigate();
   const sharedLink = shared.match(LINK)?.[0] ?? "";
@@ -16,7 +22,9 @@ export function AddRecipe({ shared, onClose }: { shared: string; onClose: () => 
   const [link, setLink] = useState(sharedLink);
   const [text, setText] = useState(sharedLink ? "" : shared);
   const [photos, setPhotos] = useState<File[]>([]);
-  const [job, setJob] = useState<ImportJob | null>(null);
+  const [job, setJob] = useState<ImportJob | null>(
+    jobId ? { id: jobId, status: "working", step: "waiting", error: null, recipe_id: null } : null,
+  );
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const aiOff = useGet<{ reader: string | null }>("settings").data?.reader === null;

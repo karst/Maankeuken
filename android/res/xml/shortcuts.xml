@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="address"
+        android:icon="@mipmap/icon"
+        android:shortcutShortLabel="@string/change_address">
+        <intent
+            android:action="io.github.karst.maankeuken.ADDRESS"
+            android:targetClass="io.github.karst.maankeuken.MainActivity"
+            android:targetPackage="io.github.karst.maankeuken" />
+    </shortcut>
+</shortcuts>

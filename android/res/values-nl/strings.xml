@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="change_address">Adres wijzigen</string>
+    <string name="address_title">Waar staat jouw Maankeuken?</string>
+    <string name="address_help">Het https-adres dat je in de browser opent.</string>
+    <string name="connect">Verbinden</string>
+    <string name="retry">Opnieuw proberen</string>
+    <string name="need_https">Het adres moet beginnen met https://.</string>
+    <string name="not_found">Op dit adres staat geen Maankeuken.</string>
+    <string name="offline_title">Maankeuken is niet bereikbaar</string>
+    <string name="offline_help">Kijk of je verbinding hebt en of de server aanstaat.</string>
+    <string name="sending">Foto\'s worden verstuurd…</string>
+    <string name="send_failed">De foto\'s konden niet worden verstuurd.</string>
+    <string name="log_in_first">Log eerst in en deel de foto\'s dan opnieuw.</string>
+    <string name="choose_photo">Kies een foto</string>
+</resources>

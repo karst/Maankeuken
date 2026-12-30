@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#f3f8e6</color>
+    <color name="ink">#1a1e12</color>
+    <color name="primary">#3f6900</color>
+    <color name="on_primary">#ffffff</color>
+    <color name="field">#e6eed3</color>
+    <color name="icon">#3f6900</color>
+    <!-- DayNight also decides whether the website shows its dark colours. -->
+    <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

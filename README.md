@@ -37,6 +37,24 @@ To build it yourself: `docker build -t ghcr.io/karst/maankeuken .`
 Open the site in Chrome on Android and choose **Install app**. After that Maankeuken is in the share
 menu of TikTok, YouTube and Instagram. On an iPhone, copy the link and paste it in the app.
 
+### Android app
+
+There is also a small app on the [releases page](https://github.com/karst/maankeuken/releases), for
+Android 13 and newer. It asks for the https address of your server once, and then shows the same
+website. You can share links to it, and photos too. New versions of Maankeuken need no new app.
+
+To change the address later, hold the icon of the app and choose **Change address**.
+
+Without a key of your own, every build is signed with a new one, and Android then only installs a
+newer version after you remove the old one. You only have to log in again. To avoid that, make a
+key once and give it to GitHub:
+
+```sh
+keytool -genkeypair -keystore key.p12 -alias maankeuken -keyalg RSA -keysize 3072 -validity 10000
+base64 -w0 key.p12 | gh secret set ANDROID_KEYSTORE --repo karst/maankeuken
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo karst/maankeuken
+```
+
 ## What can be imported
 
 | Source | Without AI | With AI |
@@ -106,4 +124,5 @@ npm run dev
 | `backend/ai.py` | Claude, or anything with the OpenAI chat API |
 | `backend/db.py` | Database and its versions |
 | `backend/main.py` | Endpoints |
+| `android/` | The Android app; `build.sh` makes it |
 | `frontend/src/` | React app; texts are in `i18n.ts` |

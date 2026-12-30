@@ -39,6 +39,7 @@ export function Recipes({ shared }: { shared?: boolean }) {
       {(adding || shared) && (
         <AddRecipe
           shared={shared ? given : ""}
+          jobId={shared ? Number(params.get("job")) : 0}
           onClose={() => {
             setAdding(false);
             if (shared) navigate("/", { replace: true });

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Maankeuken</string>
+    <string name="change_address">Change address</string>
+    <string name="address_title">Where is your Maankeuken?</string>
+    <string name="address_help">The https address you open in the browser.</string>
+    <string name="address_hint" translatable="false">https://</string>
+    <string name="connect">Connect</string>
+    <string name="retry">Try again</string>
+    <string name="need_https">The address has to start with https://.</string>
+    <string name="not_found">There is no Maankeuken at this address.</string>
+    <string name="offline_title">Maankeuken cannot be reached</string>
+    <string name="offline_help">Check your connection, and whether the server is running.</string>
+    <string name="sending">Sending photos…</string>
+    <string name="send_failed">The photos could not be sent.</string>
+    <string name="log_in_first">Log in first, then share the photos again.</string>
+    <string name="choose_photo">Choose a photo</string>
+</resources>
