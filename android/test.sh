@@ -12,7 +12,7 @@ see() { # wait until a text is on the screen
         sleep 2
     done
     echo "NOT seen: $1"; dump | grep -oE '(text|content-desc)="[^"]+"' | head -40
-    adb logcat -d | grep -E 'AndroidRuntime|chromium' | tail -30
+    adb logcat -d | grep -E 'E AndroidRuntime|chromium|Maankeuken' | tail -30
     screen failed; exit 1
 }
 tap() { # the middle of the first element with this text or class
@@ -55,8 +55,11 @@ adb push screens/3-recipes.png /sdcard/Pictures/soup.png > /dev/null
 adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 id=$(adb shell content query --uri content://media/external/images/media --projection _id |
     grep -oE '_id=[0-9]+' | tail -1 | cut -d= -f2)
-share -t image/png --grant-read-uri-permission \
-    --eu android.intent.extra.STREAM "content://media/external/images/media/$id"
+# "am" only passes on the permission for the address in -d; real apps do that by themselves.
+photo="content://media/external/images/media/$id"
+echo "photo: $photo"
+share -t image/png --grant-read-uri-permission -d "$photo" \
+    --eu android.intent.extra.STREAM "$photo"
 see "No clear recipe could be found"; screen 5-shared-photo
 
 # Still logged in after a restart, and clear about a server that is gone.

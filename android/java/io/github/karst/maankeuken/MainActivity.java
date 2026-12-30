@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -412,6 +413,7 @@ public class MainActivity extends Activity {
             } catch (Server.NotLoggedIn e) {
                 say(R.string.log_in_first);
             } catch (IOException | JSONException | SecurityException e) {
+                Log.w("Maankeuken", "photos not sent", e);
                 say(R.string.send_failed);
             }
         });
