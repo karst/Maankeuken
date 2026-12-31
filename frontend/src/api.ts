@@ -25,12 +25,25 @@ type RecipeBase = {
   servings: number;
   minutes: number | null;
   pinned: 0 | 1;
+  in_book: boolean;
+  can_edit: boolean;
+  added_by: string | null;
   needs_check: 0 | 1;
   image: string | null;
   source_url: string | null;
   advice: Advice;
 };
 export type RecipeCard = RecipeBase & { foods: string[] };
+/** A line in the browser with everyone's recipes. */
+export type SharedRecipe = {
+  id: number;
+  title: string;
+  category: Category;
+  minutes: number | null;
+  foods: string[];
+  added_by: string | null;
+  in_book: 0 | 1;
+};
 export type Ingredient = { qty: number | null; unit: string; name: string; note: string };
 export type Recipe = RecipeBase & { ingredients: Ingredient[]; steps: string[]; notes: string };
 
@@ -74,12 +87,29 @@ export type ImportJob = {
   error: string | null;
   recipe_id: number | null;
 };
+export type Period = "day" | "week" | "month";
+export type Tokens = {
+  limit: number | null; period: Period; used: number; left: number | null; refills_on: string;
+};
+export type Me = { id: number; name: string; manager: 0 | 1 };
+export type Status = { is_set_up: boolean; language: "nl" | "en"; user: Me | null };
+export type Account = {
+  id: number;
+  name: string;
+  manager: 0 | 1;
+  active: 0 | 1;
+  created_at: string;
+  tokens: Tokens;
+  kitchen_with: { id: number; name: string }[];
+};
 export type Settings = {
+  name: string;
+  manager: 0 | 1;
+  tokens: Tokens;
   language: "nl" | "en";
   fridge_rule: "nl" | "us";
   household: number;
   reader: string | null;
-  maanbegroting: boolean;
 };
 
 export class ApiError extends Error {
@@ -129,6 +159,19 @@ export const useSend = <T = unknown, V = void>(
     onSuccess: (result, input) => onDone?.(result, input),
     onSettled: () => queries.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "auth" }),
   });
+
+export const useMe = () => useGet<Status>("auth/status").data?.user;
+/** People who asked for an account, for the manager. */
+export function useRequests(): { id: number; name: string }[] {
+  const manager = !!useMe()?.manager;
+  const notices = useQuery({
+    queryKey: ["notices"],
+    queryFn: () => call<{ requests: { id: number; name: string }[] }>("notices"),
+    enabled: manager,
+    refetchInterval: 60_000,
+  });
+  return (manager && notices.data?.requests) || [];
+}
 
 export const today = () => iso(new Date());
 export function iso(date: Date): string {

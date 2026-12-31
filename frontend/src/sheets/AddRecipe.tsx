@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { ApiError, call, type ImportJob, queries, useGet } from "../api";
+import { ApiError, call, type ImportJob, queries, type Settings, useGet } from "../api";
 import { useText } from "../i18n";
 import { Icon } from "../icons";
-import { Group, Problem, Sheet } from "../ui";
+import { Group, Problem, Sheet, TokensLeft } from "../ui";
 
 type Way = "link" | "photo" | "text";
 const LINK = /https?:\/\/\S+/;
@@ -27,7 +27,8 @@ export function AddRecipe({ shared, jobId, onClose }: Props) {
   );
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const aiOff = useGet<{ reader: string | null }>("settings").data?.reader === null;
+  const settings = useGet<Settings>("settings").data;
+  const aiOff = settings?.reader === null;
 
   const start = async () => {
     setError(null);
@@ -139,6 +140,11 @@ export function AddRecipe({ shared, jobId, onClose }: Props) {
               <small style={{ display: "block" }}>{t("ai_off")}</small>
             </div>
           </div>
+        )}
+        {settings?.reader && settings.tokens.left !== null && (
+          <small>
+            <TokensLeft tokens={settings.tokens} />
+          </small>
         )}
         <button className="btn main wide" disabled={!ready || busy}>
           {t(error ? "try_again" : "fetch")}

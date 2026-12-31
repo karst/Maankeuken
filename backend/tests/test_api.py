@@ -50,15 +50,15 @@ def test_everything_needs_a_login(app):
 def test_login(client):
     client.post("/api/auth/logout")
     assert client.get("/api/recipes").status_code == 401
-    assert client.post("/api/auth/setup", json={"password": "another one!"}).status_code == 409
-    assert client.post("/api/auth/login", json={"password": "wrong"}).status_code == 401
-    assert client.post("/api/auth/login", json={"password": "correct horse"}).status_code == 200
+    assert client.post("/api/auth/setup", json={"name": "x", "password": "another one!"}).status_code == 409
+    assert client.post("/api/auth/login", json={"name": "Karst", "password": "wrong"}).status_code == 401
+    assert client.post("/api/auth/login", json={"name": "karst", "password": "correct horse"}).status_code == 200
     assert client.get("/api/recipes").status_code == 200
 
 
 def test_too_many_attempts(client):
     client.post("/api/auth/logout")
-    codes = [client.post("/api/auth/login", json={"password": "x"}).status_code for _ in range(7)]
+    codes = [client.post("/api/auth/login", json={"name": "nobody", "password": "x"}).status_code for _ in range(7)]
     assert codes == [401] * 6 + [429]
 
 

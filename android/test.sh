@@ -40,9 +40,29 @@ adb shell input keyevent KEYCODE_ENTER
 see "Log in"; screen 2-login
 
 tap 'class="android.widget.EditText"'
+adb shell input text "Karst"
+adb shell input keyevent KEYCODE_TAB
 adb shell input text "emulator-test"
 adb shell input keyevent KEYCODE_ENTER
+see "No recipes yet"
+see "send you notifications"; screen 3-may-notify # only asked because this is the manager
+tap 'text="Allow"'
 see "No recipes yet"; screen 3-recipes
+
+# Someone asks for an account while the app is closed.
+adb shell input keyevent KEYCODE_HOME
+curl --fail -s --cacert test.pem https://localhost:8747/api/auth/register \
+    -H 'content-type: application/json' -d '{"name":"Oma","password":"emulator-test","language":"en"}'
+adb shell cmd jobscheduler run -f $app 1
+sleep 8
+adb shell cmd statusbar expand-notifications
+see "Oma wants an account"; screen 3-notification
+tap 'text="Oma wants an account"'
+see "Approve"; screen 3-approve
+tap 'text="Approve"'
+sleep 3
+curl --fail -s --cacert test.pem https://localhost:8747/api/auth/login \
+    -H 'content-type: application/json' -d '{"name":"Oma","password":"emulator-test"}' | grep ok
 
 share -t text/plain --es android.intent.extra.TEXT "https://example.com/soup"
 see "https://example.com/soup"; screen 4-shared-link

@@ -1,11 +1,15 @@
 package io.github.karst.maankeuken;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -41,12 +45,16 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 /** Shows the website of your own server, and passes on what other apps share. */
 public class MainActivity extends Activity {
     private static final String ADDRESS = "address";
+    private static final String ASKED = "asked_for_notifications";
+    static final String ACCOUNTS = "io.github.karst.maankeuken.ACCOUNTS";
     private static final String CHANGE_ADDRESS = "io.github.karst.maankeuken.ADDRESS";
     private static final int CHOOSE_FILE = 1;
+    private static final int CHECK_AGAIN = 15_000;
 
     /** Closes the top sheet of the website, as the back button does in a browser. */
     private static final String CLOSE_SHEET =
@@ -96,14 +104,22 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        root.post(checkRequests);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        root.removeCallbacks(checkRequests);
         CookieManager.getInstance().flush(); // stay logged in when Android ends the app
     }
 
     @Override
     protected void onDestroy() {
         background.shutdown();
+        root.removeCallbacks(checkRequests);
         root.removeView(web);
         web.destroy();
         super.onDestroy();
@@ -119,7 +135,54 @@ public class MainActivity extends Activity {
     }
 
     private String address() {
-        return getPreferences(MODE_PRIVATE).getString(ADDRESS, null);
+        return address(this);
+    }
+
+    static String address(Context context) {
+        return memory(context).getString(ADDRESS, null);
+    }
+
+    static SharedPreferences memory(Context context) {
+        return context.getSharedPreferences("MainActivity", MODE_PRIVATE);
+    }
+
+    // --- Requests for an account ---------------------------------------------
+
+    /** Turns the notifications on for the manager, and looks again until someone is logged in. */
+    private final Runnable checkRequests = this::checkRequests;
+
+    private void checkRequests() {
+        String address = address();
+        String cookies = address == null ? null : CookieManager.getInstance().getCookie(address);
+        if (cookies == null) {
+            root.postDelayed(checkRequests, CHECK_AGAIN);
+            return;
+        }
+        background.execute(() -> {
+            try {
+                JSONObject notices = Server.notices(address, cookies);
+                if (notices.getBoolean("manager")) {
+                    RequestCheck.show(this, notices.getJSONArray("requests"));
+                    runOnUiThread(this::allowNotifications);
+                } else {
+                    RequestCheck.stop(this);
+                }
+            } catch (IOException | JSONException e) {
+                runOnUiThread(() -> {
+                    root.removeCallbacks(checkRequests);
+                    if (hasWindowFocus()) root.postDelayed(checkRequests, CHECK_AGAIN);
+                });
+            }
+        });
+    }
+
+    private void allowNotifications() {
+        RequestCheck.start(this);
+        String permission = Manifest.permission.POST_NOTIFICATIONS;
+        boolean allowed = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+        if (allowed || memory(this).getBoolean(ASKED, false)) return;
+        memory(this).edit().putBoolean(ASKED, true).apply(); // once; after that it is in Settings
+        requestPermissions(new String[] {permission}, 0);
     }
 
     // --- What to show --------------------------------------------------------
@@ -137,6 +200,8 @@ public class MainActivity extends Activity {
             sendPhotos(photos);
         } else if (Intent.ACTION_SEND.equals(action) && text != null) {
             web.loadUrl(address() + "/share?text=" + Uri.encode(text));
+        } else if (ACCOUNTS.equals(action)) {
+            web.loadUrl(address() + "/accounts");
         } else if (web.getUrl() == null) {
             web.loadUrl(address() + "/");
         }
@@ -182,7 +247,7 @@ public class MainActivity extends Activity {
                     field.setError(getString(R.string.not_found));
                     return;
                 }
-                getPreferences(MODE_PRIVATE).edit().putString(ADDRESS, address).apply();
+                memory(this).edit().putString(ADDRESS, address).apply();
                 web.clearHistory();
                 // What was shared before the address was known still goes through.
                 Intent intent = getIntent();

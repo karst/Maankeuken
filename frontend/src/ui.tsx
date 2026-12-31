@@ -1,7 +1,7 @@
 import {
   createContext, type ReactNode, useContext, useEffect, useRef, useState,
 } from "react";
-import type { ApiError, Category, Unit } from "./api";
+import type { ApiError, Category, Tokens, Unit } from "./api";
 import { type Key, type Translator, useText } from "./i18n";
 import { Blob, Icon, type IconName } from "./icons";
 
@@ -178,6 +178,17 @@ export function Toasts({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
+}
+
+/** "Nog 3 tokens, nieuw op ma 4 januari", or how many were used when there is no limit. */
+export function TokensLeft({ tokens }: { tokens: Tokens }) {
+  const { t, date } = useText();
+  if (tokens.left === null) {
+    return <>{`${t("unlimited")}, ${t(`used_${tokens.period}`, tokens.used)}`}</>;
+  }
+  const day = date(tokens.refills_on, { weekday: "short", day: "numeric", month: "long" });
+  const left = tokens.left === 1 ? t("tokens_left_1") : t("tokens_left", tokens.left);
+  return <>{`${left}, ${t("tokens_refill", day)}`}</>;
 }
 
 /** "1,5 kg", "250 g", "3 stuks". */

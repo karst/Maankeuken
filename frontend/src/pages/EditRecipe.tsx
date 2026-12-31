@@ -61,6 +61,11 @@ function Form({ recipe }: { recipe?: Recipe }) {
         <IconButton icon="arrow_back" className="tonal" label={t("back")} onClick={() => navigate(-1)} />
         <h1 style={{ fontSize: "1.8rem" }}>{t(recipe ? "edit" : "new_recipe")}</h1>
       </div>
+      {recipe && !recipe.can_edit && (
+        <div className="notice">
+          <p>{t("own_version", recipe.added_by ?? t("own_version_someone"))}</p>
+        </div>
+      )}
       <label className="f">
         {t("title")}
         <input id="title" className="field" required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} />

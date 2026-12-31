@@ -42,14 +42,14 @@ class Need:
             self.qty += converted
 
 
-def needs(db: sqlite3.Connection, start: date, end: date) -> dict[str, Need]:
+def needs(db: sqlite3.Connection, kitchen: int, start: date, end: date) -> dict[str, Need]:
     """For what is cooked from start up to and including end, and is not done yet."""
     rows = db.execute(
         """SELECT r.*, SUM(m.servings) AS wanted FROM batches b
            JOIN recipes r ON r.id = b.recipe_id JOIN meals m ON m.batch_id = b.id
-           WHERE b.done_at IS NULL AND b.cook_date BETWEEN ? AND ?
+           WHERE b.kitchen_id = ? AND b.done_at IS NULL AND b.cook_date BETWEEN ? AND ?
            GROUP BY b.id ORDER BY b.cook_date""",
-        [start.isoformat(), end.isoformat()],
+        [kitchen, start.isoformat(), end.isoformat()],
     )
     result: dict[str, Need] = {}
     for row in rows:
@@ -66,9 +66,9 @@ def needs(db: sqlite3.Connection, start: date, end: date) -> dict[str, Need]:
     return result
 
 
-def stock(db: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
+def stock(db: sqlite3.Connection, kitchen: int) -> dict[str, list[dict[str, Any]]]:
     result = defaultdict(list)
-    for row in db.execute("SELECT * FROM inventory WHERE qty > 0"):
+    for row in db.execute("SELECT * FROM inventory WHERE kitchen_id = ? AND qty > 0", [kitchen]):
         result[row["food"]].append(dict(row))
     return result
 
@@ -80,14 +80,18 @@ def in_stock(rows: list[dict[str, Any]], unit: str, food: Food) -> float | None:
     return sum(known) if known or not amounts else None
 
 
-def shopping_list(db: sqlite3.Connection, week: date, today: date) -> dict[str, Any]:
+def shopping_list(db: sqlite3.Connection, kitchen: int, week: date, today: date) -> dict[str, Any]:
     end = week + timedelta(days=6)
     begin = max(week, today)
-    wanted = needs(db, begin, end) if begin <= end else {}
+    wanted = needs(db, kitchen, begin, end) if begin <= end else {}
     # Meals before this week use up stock first.
-    earlier = needs(db, today, week - timedelta(days=1)) if week > today else {}
-    have = stock(db)
-    ticks = {r[0] for r in db.execute("SELECT key FROM shopping_ticks WHERE week = ?", [week.isoformat()])}
+    earlier = needs(db, kitchen, today, week - timedelta(days=1)) if week > today else {}
+    have = stock(db, kitchen)
+    here = [kitchen, week.isoformat()]
+    ticks = {
+        r[0]
+        for r in db.execute("SELECT key FROM shopping_ticks WHERE kitchen_id = ? AND week = ?", here)
+    }
 
     items, check, covered = [], [], []
     for key, need in wanted.items():
@@ -118,7 +122,9 @@ def shopping_list(db: sqlite3.Connection, week: date, today: date) -> dict[str, 
         else:
             items.append(line | {"qty": need.qty - available})
 
-    for row in db.execute("SELECT * FROM shopping_extra WHERE week = ? ORDER BY id", [week.isoformat()]):
+    for row in db.execute(
+        "SELECT * FROM shopping_extra WHERE kitchen_id = ? AND week = ? ORDER BY id", here
+    ):
         key = f"extra-{row['id']}"
         items.append(
             {
@@ -130,10 +136,13 @@ def shopping_list(db: sqlite3.Connection, week: date, today: date) -> dict[str, 
     return {"week": week.isoformat(), "items": items, "check": check, "covered": covered}
 
 
-def add_to_stock(db: sqlite3.Connection, name: str, food: Food, qty: float, unit: str) -> int:
+def add_to_stock(
+    db: sqlite3.Connection, kitchen: int, name: str, food: Food, qty: float, unit: str
+) -> int:
     """Adds to the row that is there already, when the units fit together."""
     rows = db.execute(
-        "SELECT * FROM inventory WHERE food = ? ORDER BY unit = ? DESC, id", [food.key, unit]
+        "SELECT * FROM inventory WHERE kitchen_id = ? AND food = ? ORDER BY unit = ? DESC, id",
+        [kitchen, food.key, unit],
     ).fetchall()
     for row in rows:
         converted = convert(qty, unit, row["unit"], food)
@@ -144,15 +153,17 @@ def add_to_stock(db: sqlite3.Connection, name: str, food: Food, qty: float, unit
             )
             return row["id"]
     return db.execute(
-        "INSERT INTO inventory (name, food, grp, qty, unit) VALUES (?, ?, ?, ?, ?)",
-        [name, food.key, food.group, round(qty, 2), unit],
+        "INSERT INTO inventory (kitchen_id, name, food, grp, qty, unit) VALUES (?, ?, ?, ?, ?, ?)",
+        [kitchen, name, food.key, food.group, round(qty, 2), unit],
     ).lastrowid
 
 
-def leftovers(db: sqlite3.Connection, recipe: dict[str, Any], servings: int) -> list[dict[str, Any]]:
+def leftovers(
+    db: sqlite3.Connection, kitchen: int, recipe: dict[str, Any], servings: int
+) -> list[dict[str, Any]]:
     """For after cooking: what should be left of each ingredient that is in stock."""
     factor = servings / recipe["servings"]
-    have = stock(db)
+    have = stock(db, kitchen)
     used: dict[str, Need] = {}
     for item in recipe["ingredients"]:
         food = food_of(item)

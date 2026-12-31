@@ -74,6 +74,69 @@ MIGRATIONS = [
     CREATE TABLE receipts_handled (source TEXT NOT NULL, ref TEXT NOT NULL,
         PRIMARY KEY (source, ref));
     """,
+    # Accounts. What was there belongs to the first one, the manager, who is called "admin" until
+    # that is changed in the settings.
+    """
+    CREATE TABLE kitchens (id INTEGER PRIMARY KEY AUTOINCREMENT);
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        password TEXT NOT NULL,
+        manager INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 0,      -- 0: waits for the manager
+        kitchen_id INTEGER NOT NULL,
+        language TEXT NOT NULL DEFAULT 'nl',
+        fridge_rule TEXT NOT NULL DEFAULT 'nl',
+        household INTEGER NOT NULL DEFAULT 2,
+        token_limit INTEGER,                    -- NULL: no limit
+        token_period TEXT NOT NULL DEFAULT 'month'
+            CHECK (token_period IN ('day', 'week', 'month')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO kitchens (id) SELECT 1 FROM settings WHERE key = 'password';
+    INSERT INTO users (id, name, password, manager, active, kitchen_id, language, fridge_rule, household)
+        SELECT 1, 'admin', value, 1, 1, 1,
+            COALESCE((SELECT value FROM settings WHERE key = 'language'), 'nl'),
+            COALESCE((SELECT value FROM settings WHERE key = 'fridge_rule'), 'nl'),
+            COALESCE((SELECT value FROM settings WHERE key = 'household'), 2)
+        FROM settings WHERE key = 'password';
+    DELETE FROM settings WHERE key IN ('password', 'fridge_rule', 'household');
+
+    ALTER TABLE sessions RENAME TO old_sessions;
+    CREATE TABLE sessions (token_hash TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+    INSERT INTO sessions SELECT token_hash, 1, expires_at FROM old_sessions
+        WHERE EXISTS (SELECT 1 FROM users);
+    DROP TABLE old_sessions;
+
+    CREATE TABLE token_uses (id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, at INTEGER NOT NULL);
+    CREATE INDEX token_uses_user ON token_uses(user_id, at);
+
+    ALTER TABLE recipes ADD COLUMN added_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+    -- Someone's own version of a recipe that another person added.
+    ALTER TABLE recipes ADD COLUMN copy_of INTEGER REFERENCES recipes(id) ON DELETE SET NULL;
+    UPDATE recipes SET added_by = (SELECT id FROM users);
+    CREATE TABLE book (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        pinned INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, recipe_id)
+    );
+    CREATE INDEX book_recipe ON book(recipe_id);
+    INSERT INTO book SELECT added_by, id, pinned FROM recipes WHERE added_by IS NOT NULL;
+    ALTER TABLE recipes DROP COLUMN pinned;
+    ALTER TABLE imports ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
+
+    ALTER TABLE batches ADD COLUMN kitchen_id INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE inventory ADD COLUMN kitchen_id INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE shopping_extra ADD COLUMN kitchen_id INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE shopping_ticks RENAME TO old_ticks;
+    CREATE TABLE shopping_ticks (kitchen_id INTEGER NOT NULL, week TEXT NOT NULL, key TEXT NOT NULL,
+        PRIMARY KEY (kitchen_id, week, key));
+    INSERT INTO shopping_ticks SELECT 1, week, key FROM old_ticks;
+    DROP TABLE old_ticks;
+    """,
 ]
 
 JSON_COLUMNS = {"ingredients", "steps", "prep"}
@@ -91,6 +154,10 @@ def migrate(path: Path) -> None:
     try:
         db.execute("PRAGMA journal_mode = WAL")
         version = db.execute("PRAGMA user_version").fetchone()[0]
+        if 0 < version < len(MIGRATIONS):  # a copy to go back to, next to the database
+            copy = path.with_name(f"{path.stem}-before-version-{version + 1}.db")
+            copy.unlink(missing_ok=True)
+            db.execute("VACUUM INTO ?", [str(copy)])
         for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
             db.executescript(f"BEGIN; {script}; PRAGMA user_version = {number}; COMMIT;")
         # A restart ends whatever was being imported.

@@ -13,4 +13,7 @@
     <string name="send_failed">De foto\'s konden niet worden verstuurd.</string>
     <string name="log_in_first">Log eerst in en deel de foto\'s dan opnieuw.</string>
     <string name="choose_photo">Kies een foto</string>
+    <string name="requests">Aanvragen voor een account</string>
+    <string name="wants_account">%s wil een account</string>
+    <string name="tap_to_decide">Tik om goed te keuren of af te wijzen.</string>
 </resources>

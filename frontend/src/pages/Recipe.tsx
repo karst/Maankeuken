@@ -7,6 +7,7 @@ import { DoneSheet } from "../sheets/DoneSheet";
 import { PlanSheet } from "../sheets/PlanSheet";
 import {
   CATEGORIES, categoryName, IconButton, ingredientAmount, Loaded, Picture, Problem, Sheet, Stepper,
+  useToast,
 } from "../ui";
 
 export function RecipePage() {
@@ -27,7 +28,11 @@ function Show({ recipe }: { recipe: Recipe }) {
   const [sheet, setSheet] = useState<"plan" | "done" | "delete" | null>(null);
   const [ticked, setTicked] = useState<number[]>([]);
   const flag = useSend((flags: object) => call(`recipes/${recipe.id}`, "PATCH", flags));
-  const remove = useSend(() => call(`recipes/${recipe.id}`, "DELETE"), () => navigate("/", { replace: true }));
+  const toast = useToast();
+  const leave = () => navigate("/", { replace: true });
+  const add = useSend(() => call(`book/${recipe.id}`, "PUT"), () => toast(t("added_to_book")));
+  const take = useSend(() => call(`book/${recipe.id}`, "DELETE"), leave);
+  const remove = useSend(() => call(`recipes/${recipe.id}`, "DELETE"), leave);
   const factor = servings / recipe.servings;
   const link = recipe.source_url?.match(/^https?:\/\//) ? recipe.source_url : null;
 
@@ -48,7 +53,9 @@ function Show({ recipe }: { recipe: Recipe }) {
         <Link className="icon tonal" to={`/recipes/${recipe.id}/edit`} aria-label={t("edit")}>
           <Icon name="edit" />
         </Link>
-        <IconButton icon="delete" className="tonal" label={t("delete")} onClick={() => setSheet("delete")} />
+        {(recipe.in_book || recipe.can_edit) && (
+          <IconButton icon="delete" className="tonal" label={t("remove_recipe")} onClick={() => setSheet("delete")} />
+        )}
       </div>
 
       <section className={`hero c-${recipe.category} ${recipe.image ? "" : "plain"}`}>
@@ -71,6 +78,7 @@ function Show({ recipe }: { recipe: Recipe }) {
                 {new URL(link).hostname.replace(/^www\./, "")}
               </a>
             )}
+            {recipe.added_by && <span>{t("added_by", recipe.added_by)}</span>}
           </div>
         </div>
       </section>
@@ -86,7 +94,7 @@ function Show({ recipe }: { recipe: Recipe }) {
             )}
             {recipe.notes && <p style={{ whiteSpace: "pre-line" }}>{recipe.notes}</p>}
           </div>
-          {!!recipe.needs_check && (
+          {!!recipe.needs_check && recipe.can_edit && (
             <button className="btn" onClick={() => flag.mutate({ needs_check: false })}>
               {t("check_ok")}
             </button>
@@ -94,8 +102,15 @@ function Show({ recipe }: { recipe: Recipe }) {
         </div>
       )}
 
+      {!recipe.in_book && (
+        <button className="btn main wide" disabled={add.isPending} onClick={() => add.mutate()}>
+          <Icon name="add" />
+          {t("to_my_book")}
+        </button>
+      )}
+      <Problem error={add.error ?? flag.error} />
       <div className="actions">
-        <button className="btn main" onClick={() => setSheet("plan")}>
+        <button className={`btn ${recipe.in_book ? "main" : ""}`} style={{ minHeight: 56 }} onClick={() => setSheet("plan")}>
           <Icon name="calendar_month" />
           {t("plan_it")}
         </button>
@@ -146,17 +161,25 @@ function Show({ recipe }: { recipe: Recipe }) {
       {sheet === "plan" && <PlanSheet recipe={recipe} onClose={() => setSheet(null)} />}
       {sheet === "done" && <DoneSheet recipe={recipe} servings={servings} onClose={() => setSheet(null)} />}
       {sheet === "delete" && (
-        <Sheet title={t("delete_recipe")} onClose={() => setSheet(null)}>
-          <p>{t("delete_recipe_sure")}</p>
-          <Problem error={remove.error} />
-          <div className="actions">
-            <button className="btn" onClick={() => setSheet(null)}>
-              {t("cancel")}
-            </button>
-            <button className="btn danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
-              {t("delete")}
-            </button>
-          </div>
+        <Sheet title={t("remove_recipe")} onClose={() => setSheet(null)}>
+          {recipe.in_book && (
+            <>
+              <p>{t("from_my_book_help")}</p>
+              <button className="btn main wide" disabled={take.isPending} onClick={() => take.mutate()}>
+                {t("from_my_book")}
+              </button>
+            </>
+          )}
+          {recipe.can_edit && (
+            <>
+              <p>{t("delete_recipe_sure")}</p>
+              <button className="btn danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+                <Icon name="delete" />
+                {t("for_everyone")}
+              </button>
+            </>
+          )}
+          <Problem error={take.error ?? remove.error} />
         </Sheet>
       )}
     </>

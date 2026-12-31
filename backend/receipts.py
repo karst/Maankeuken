@@ -78,7 +78,7 @@ def propose(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return result
 
 
-def scan(data: bytes, is_pdf: bool, reader: Reader, language: str, ocr: str) -> dict[str, Any]:
+def scan(data: bytes, is_pdf: bool, reader: Reader | None, language: str, ocr: str) -> dict[str, Any]:
     if is_pdf:
         text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(data)).pages[:10])
         material = Material(text)
@@ -87,7 +87,7 @@ def scan(data: bytes, is_pdf: bool, reader: Reader, language: str, ocr: str) -> 
         material = Material(images=[as_jpeg(image, 2000)])
         text = ""
     warning = None
-    if reader.available:
+    if reader:
         try:
             return {"items": propose(reader.receipt(material, language)), "warning": None}
         except AiError as error:

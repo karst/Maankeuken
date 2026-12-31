@@ -14,7 +14,7 @@ import java.util.UUID;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The two things the app asks the server itself. The rest is done by the website. */
+/** The few things the app asks the server itself. The rest is done by the website. */
 final class Server {
     static final class NotLoggedIn extends IOException {}
 
@@ -29,6 +29,16 @@ final class Server {
         } catch (IOException | JSONException e) {
             return false;
         }
+    }
+
+    /** Who asked for an account. "manager" in the answer says whether this is for you to decide. */
+    static JSONObject notices(String address, String cookies) throws IOException, JSONException {
+        HttpURLConnection connection = open(address + "/api/notices");
+        connection.setRequestProperty("Cookie", cookies == null ? "" : cookies);
+        int status = connection.getResponseCode();
+        if (status == 401) throw new NotLoggedIn();
+        if (status != 200) throw new IOException("status " + status);
+        return new JSONObject(read(connection));
     }
 
     /** Sends photos of one recipe, and returns the number of the import. */

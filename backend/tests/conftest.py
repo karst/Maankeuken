@@ -18,7 +18,7 @@ def app(settings):
 @pytest.fixture
 def client(app):
     with TestClient(app, base_url="https://testserver") as client:
-        assert client.post("/api/auth/setup", json={"password": "correct horse"}).status_code == 200
+        assert client.post("/api/auth/setup", json={"name": "Karst", "password": "correct horse"}).status_code == 200
         yield client
 
 

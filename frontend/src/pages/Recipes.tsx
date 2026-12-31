@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { type Category, call, type RecipeCard, useGet, useSend } from "../api";
+import { type Category, call, type RecipeCard, useGet, useRequests, useSend } from "../api";
 import { useText } from "../i18n";
 import { Icon } from "../icons";
 import { AddRecipe } from "../sheets/AddRecipe";
-import { CATEGORIES, categoryName, Empty, IconButton, Loaded, Picture } from "../ui";
+import { CATEGORIES, categoryName, Empty, Group, IconButton, Loaded, Picture } from "../ui";
 
 export function Recipes({ shared }: { shared?: boolean }) {
   const { t } = useText();
@@ -17,12 +17,7 @@ export function Recipes({ shared }: { shared?: boolean }) {
 
   return (
     <main>
-      <div className="top">
-        <h1>{t("recipes")}</h1>
-        <Link className="icon tonal" to="/settings" aria-label={t("settings")}>
-          <Icon name="settings" />
-        </Link>
-      </div>
+      <RecipesTop here="/" />
       <Loaded query={recipes}>
         {(all) =>
           all.length ? (
@@ -47,6 +42,43 @@ export function Recipes({ shared }: { shared?: boolean }) {
         />
       )}
     </main>
+  );
+}
+
+/** The title, and the switch between your own book and everyone's recipes. */
+export function RecipesTop({ here }: { here: "/" | "/everyone" }) {
+  const { t } = useText();
+  const navigate = useNavigate();
+  const requests = useRequests();
+  return (
+    <>
+      <div className="top">
+        <h1>{t("recipes")}</h1>
+        <Link className="icon tonal" to="/settings" aria-label={t("settings")}>
+          <Icon name="settings" />
+        </Link>
+      </div>
+      {requests.length > 0 && (
+        <div className="notice">
+          <Icon name="group" />
+          <b className="grow">
+            {requests.length === 1 ? t("requests_1", requests[0].name) : t("requests_n", requests.length)}
+          </b>
+          <Link className="btn" to="/accounts">
+            {t("review")}
+          </Link>
+        </div>
+      )}
+      <Group<"/" | "/everyone">
+        label={t("recipes")}
+        value={here}
+        onChange={(to) => navigate(to)}
+        options={[
+          { value: "/", label: t("my_book"), icon: "menu_book" },
+          { value: "/everyone", label: t("everyone"), icon: "group" },
+        ]}
+      />
+    </>
   );
 }
 

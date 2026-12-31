@@ -8,6 +8,7 @@ English. A sibling of [Maanbegroting](https://github.com/karst/maanbegroting).
 - **Meal prep** advice for every recipe: cook ahead or prep raw, and how long both keep.
 - **Planning** per week, with batches that feed several days.
 - **Groceries** for the week: what the planned meals need, minus what you have.
+- **Accounts** for the family: a recipe book for each, and one browser with everyone's recipes.
 - **Inventory** from receipts, that goes down when you finish a recipe.
 
 ## Run
@@ -23,7 +24,7 @@ docker compose up -d
 
 If the repository is private, copy both files by hand and run `docker login ghcr.io` first.
 
-Then open <http://localhost:8747> and choose a password. Do that right away: until then, whoever
+Then open <http://localhost:8747> and choose a name and password. Do that right away: until then, whoever
 opens the app first owns it. From another device you need an HTTPS reverse proxy, as with
 Maanbegroting.
 
@@ -31,6 +32,25 @@ Update with `docker compose pull && docker compose up -d`. Do that when a video 
 the image is rebuilt every week with the newest yt-dlp. Your data is in the `app_data` volume.
 
 To build it yourself: `docker build -t ghcr.io/karst/maankeuken .`
+
+## Accounts
+
+The first account is the manager. Others tap **Request an account** on the login page, and can log in
+once the manager approves. The Android app shows the manager a notification for that. It asks the
+server about every fifteen minutes, and Android can make that longer while the phone is not used.
+
+- Everyone has their own recipe book. A new recipe also appears under **Everyone's**, where others
+  can add it to theirs. Changing someone else's recipe makes an own version of it.
+- The plan, groceries and pantry belong to a kitchen. Everyone starts with their own; the manager
+  can let people share one.
+- Under **Settings, Accounts**, the manager can limit tokens per day, week or month. A recipe or
+  receipt that the AI reads costs one. Failed downloads, recipes that someone fetched before and
+  recipes you write yourself cost nothing.
+- Only the manager sees receipts from Maanbegroting.
+
+Upgrading from the version with one password: everything you had belongs to the manager, who is called
+**admin** until you change the name in the settings. The password stays the same. A copy of the
+database from before the upgrade stays next to it in the volume.
 
 ## On your phone
 
@@ -117,6 +137,7 @@ npm run dev
 | --- | --- |
 | `backend/foods.py` | Which names are the same food, and how amounts convert |
 | `backend/storage.py` | Meal prep advice |
+| `backend/auth.py`, `accounts.py` | Logging in; tokens and shared kitchens |
 | `backend/shopping.py` | Shopping list, stock and leftovers |
 | `backend/importer.py` | From link, text or photos to a recipe |
 | `backend/video.py`, `page.py`, `web.py` | Fetching videos and pages |
