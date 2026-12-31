@@ -44,7 +44,6 @@ adb shell input text "Karst"
 adb shell input keyevent KEYCODE_TAB
 adb shell input text "emulator-test"
 adb shell input keyevent KEYCODE_ENTER
-see "No recipes yet"
 see "send you notifications"; screen 3-may-notify # only asked because this is the manager
 tap 'text="Allow"'
 see "No recipes yet"; screen 3-recipes
